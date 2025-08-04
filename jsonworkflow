@@ -1,0 +1,95 @@
+{
+  "name": "Extract Rebates from Outlook - Mclane",
+  "flow": [
+    {
+      "module": "outlook:listEmails",
+      "params": {
+        "folder": "rebates",
+        "limit": 10,
+        "filter": {
+          "hasAttachments": true
+        }
+      },
+      "output": "emails"
+    },
+    {
+      "module": "iterator",
+      "params": {
+        "input": "{{emails}}"
+      },
+      "output": "email"
+    },
+    {
+      "module": "filter",
+      "params": {
+        "condition": "{{contains(email.subject, 'Mclane')}}"
+      }
+    },
+    {
+      "module": "outlook:getAttachments",
+      "params": {
+        "messageId": "{{email.id}}"
+      },
+      "output": "attachments"
+    },
+    {
+      "module": "iterator",
+      "params": {
+        "input": "{{attachments}}"
+      },
+      "output": "attachment"
+    },
+    {
+      "module": "http:makeRequest",
+      "params": {
+        "url": "https://api.docsumo.com/v1/parser/Mclane/upload/",
+        "method": "POST",
+        "headers": {
+          "Authorization": "DOCSUMO_API_KEY"
+        },
+        "body": {
+          "attachment": "{{attachment.data}}"
+        },
+        "bodyType": "multipart/form-data"
+      },
+      "output": "docsumoResponse"
+    },
+    {
+      "module": "tools:buildArray",
+      "params": {
+        "values": [
+          {
+            "Customer": "Mclane",
+            "Date": "{{docsumoResponse.data.date}}",
+            "Amount": "{{docsumoResponse.data.amount}}",
+            "Comission": "{{docsumoResponse.data.comission}}"
+          }
+        ]
+      },
+      "output": "excelRows"
+    },
+    {
+      "module": "excel:createFile",
+      "params": {
+        "filename": "report_mclane_august.xlsx",
+        "sheetName": "Datos",
+        "rows": "{{excelRows}}"
+      },
+      "output": "excelFile"
+    },
+    {
+      "module": "email:sendEmail",
+      "params": {
+        "to": "tu-correo@dominio.com",
+        "subject": "Reporte Mclane – Rebates august",
+        "body": "Attached report from Docsumo.",
+        "attachments": [
+          {
+            "file": "{{excelFile.file}}",
+            "name": "reporte_mclane_august.xlsx"
+          }
+        ]
+      }
+    }
+  ]
+}
